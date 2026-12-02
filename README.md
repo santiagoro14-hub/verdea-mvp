@@ -9,7 +9,7 @@ La lógica de referencia es el prototipo **Verdea V18** (cambios de la V19: sin 
 |---|---|---|
 | Base de datos | Supabase | Guarda todo. Cada grupo solo ve sus datos (inicio de sesión + reglas por grupo). |
 | Motor de cálculo | Este repositorio, carpeta `motor/`, ejecutado por GitHub Actions | Entrena, valida, activa y prevé (modelos del cuaderno v5). |
-| Web | Netlify (pendiente) | Pantallas para cargar datos, configurar y consultar. |
+| Web | Netlify, carpeta `web/` | Pantallas para entrar, cargar datos, configurar y consultar. |
 
 ## Carpetas
 
@@ -20,6 +20,10 @@ La lógica de referencia es el prototipo **Verdea V18** (cambios de la V19: sin 
   - `calculo.py`: entrenar, validar, activar, prever, seguimiento y conservación ordenada.
   - `__init__.py`: versión del motor (se guarda con cada modelo).
 - `.github/workflows/calculo-demand.yml` · botón para lanzar el cálculo a mano.
+- `web/` · la web (HTML, CSS y JavaScript, sin compilar). Netlify la publica tal cual (`netlify.toml`).
+  - `config.js`: dirección de Supabase y clave publicable (la secreta nunca va aquí).
+  - `db.js`: todo lo que la web lee y escribe en Supabase.
+  - `app.js`: entrar, menú de módulos y navegación. `maestros.js`: restaurantes y platos. `ajustes.js`: ajustes del grupo.
 
 ## Lanzar el cálculo
 

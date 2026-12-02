@@ -1,0 +1,9 @@
+# Netlify publica la carpeta web/ tal cual (no hace falta compilar nada)
+[build]
+  publish = "web"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
