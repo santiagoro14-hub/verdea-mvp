@@ -48,13 +48,23 @@ def _txt(v):
     return 'null' if v is None else str(v)
 
 
+def _url_proyecto(url):
+    """Acepta la URL con o sin https://, con /rest/v1 al final o solo el identificador del proyecto."""
+    u = url.strip().rstrip('/')
+    if u.endswith('/rest/v1'):
+        u = u[:-len('/rest/v1')]
+    if '://' not in u:
+        u = 'https://' + (u if '.' in u else u + '.supabase.co')
+    return u
+
+
 class Supabase:
     def __init__(self, url=None, clave=None):
         url = url or os.environ.get('SUPABASE_URL', '')
         clave = clave or os.environ.get('SUPABASE_SECRET_KEY', '')
         if not url or not clave:
             raise SystemExit('Faltan SUPABASE_URL y SUPABASE_SECRET_KEY (secretos del repositorio en GitHub).')
-        self.base = url.rstrip('/') + '/rest/v1/'
+        self.base = _url_proyecto(url) + '/rest/v1/'
         self.h = {'apikey': clave, 'Content-Type': 'application/json'}
         if not clave.startswith('sb_'):          # clave antigua (service_role): también va en Authorization
             self.h['Authorization'] = f'Bearer {clave}'
