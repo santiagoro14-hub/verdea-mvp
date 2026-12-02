@@ -1,4 +1,4 @@
-// Piezas de interfaz comunes (mismo aspecto que el V18)
+// Piezas de interfaz comunes
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const nf = (v, d = 2) => v == null || v === '' ? '' : (+v).toLocaleString('es-ES', { maximumFractionDigits: d });
@@ -9,6 +9,8 @@ export const numES = v => { const s = String(v == null ? '' : v).trim(); if (!s)
 export const pill = (c, t) => `<span class="pill ${c}">${esc(t)}</span>`;
 export const page = (t, lead, right = '') => `<div class="ph"><div><h1>${t}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div>${right}</div>`;
 export const card = (t, sub, right, body, foot) => `<section class="card"><div class="card-h"><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${right || ''}</div>${body}${foot ? `<div class="card-f">${foot}</div>` : ''}</section>`;
+/* Bloque de ajustes: título y explicación a la izquierda, campos a la derecha */
+export const bloque = (t, sub, body) => `<section class="blq"><div class="blq-t"><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="blq-c">${body}</div></section>`;
 export const tbl = (head, body) => `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 export const empty = (t, cols) => `<tr><td colspan="${cols}" class="empty">${t}</td></tr>`;
 /* Campo con etiqueta, ayuda y hueco para el error */
@@ -34,9 +36,9 @@ export function quitarErrorAlEscribir(raiz) {
 export const valores = raiz => Object.fromEntries([...raiz.querySelectorAll('[name]')].map(n => [n.name, n.value]));
 
 /* Ficha lateral para editar */
-export function ficha({ tipo, titulo, cuerpo, pie }) {
+export function ficha({ tipo, titulo, codigo, cuerpo, pie }) {
   $('#capa').innerHTML = `<div class="dr-back" data-cerrar></div><aside class="dr" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
-    <div class="dr-h"><div><small>${esc(tipo)}</small><h2>${esc(titulo)}</h2></div><button class="btn x" data-cerrar aria-label="Cerrar">×</button></div>
+    <div class="dr-h"><div><small>${esc(tipo)}</small><h2>${esc(titulo)}${codigo ? ` <span class="cod">${esc(codigo)}</span>` : ''}</h2></div><button class="btn x" data-cerrar aria-label="Cerrar">×</button></div>
     <form class="dr-b" novalidate>${cuerpo}</form><div class="dr-f">${pie}</div></aside>`;
   const dr = $('#capa .dr');
   $('#capa').querySelectorAll('[data-cerrar]').forEach(b => b.onclick = cerrarFicha);

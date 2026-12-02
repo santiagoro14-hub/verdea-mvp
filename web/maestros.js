@@ -41,7 +41,7 @@ export async function restaurantes(main, recargar) {
 
 function fichaLocal(l, recargar) {
   const dr = ficha({
-    tipo: 'Restaurante', titulo: l ? l.codigo + ' · ' + l.nombre : 'Nuevo restaurante',
+    tipo: 'Restaurante', titulo: l ? l.nombre : 'Nuevo restaurante', codigo: l?.codigo,
     cuerpo: `<div class="grid2">${F('codigo', 'Código', inp('codigo', l?.codigo, { texto: 1, ph: 'MAD-01' }), 'Como sale en el TPV.')}
       ${F('nombre', 'Nombre', inp('nombre', l?.nombre, { texto: 1, ph: 'Chamberí' }))}
       ${F('formato', 'Formato', sel('formato', l?.formato || 'Calle', FORMATOS.map(f => [f, f])), 'Cambia cómo le afectan la lluvia y los festivos.')}</div>`,
@@ -57,7 +57,7 @@ function fichaLocal(l, recargar) {
   };
   const b = dr.querySelector('[data-borrar]');
   if (b) b.onclick = async () => {
-    if (!await confirmar(`¿Eliminar ${l.codigo} · ${l.nombre}?`, 'Se borrarán también sus ventas, reservas, previsiones y seguimiento. No se puede deshacer.')) return;
+    if (!await confirmar(`¿Eliminar ${l.nombre} (${l.codigo})?`, 'Se borrarán también sus ventas, reservas, previsiones y seguimiento. No se puede deshacer.')) return;
     await db.borrar('locales', l.id); cerrarFicha(); aviso('Restaurante eliminado'); recargar();
   };
 }
@@ -88,7 +88,7 @@ export async function platos(main, recargar) {
 function fichaPlato(p, P, recargar) {
   const otros = P.filter(x => !p || x.id != p.id);
   const dr = ficha({
-    tipo: 'Plato', titulo: p ? p.codigo + ' · ' + p.nombre : 'Nuevo plato',
+    tipo: 'Plato', titulo: p ? p.nombre : 'Nuevo plato', codigo: p?.codigo,
     cuerpo: `<div class="sec"><h3>Datos</h3><div class="grid2">
         ${F('codigo', 'Código', inp('codigo', p?.codigo, { texto: 1, ph: 'p1' }))}
         ${F('nombre', 'Nombre', inp('nombre', p?.nombre, { texto: 1, ph: 'Bowl de pollo teriyaki' }))}

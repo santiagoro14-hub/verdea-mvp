@@ -1,4 +1,4 @@
-// Verdea · web. Entrar, menú de módulos (como el V18) y navegación.
+// Verdea · web. Entrar, columna de módulos y navegación.
 import * as db from './db.js';
 import { $, esc, aviso } from './ui.js';
 import { restaurantes, platos } from './maestros.js';
@@ -21,6 +21,8 @@ const NAV = [
     ['platos', 'Platos', 'Producto terminado: categoría, PVP, fecha de alta y regla de arranque.', true],
     ['ajustes', 'Ajustes', 'Horizonte, histórico, franjas horarias y cuánto se conserva.', true]]]
 ];
+/* Módulos que forman la cadena de planificación (unidos por la línea en la columna) */
+const CADENA = ['demand', 'produccion', 'material', 'compras', 'inventario'];
 const VISTAS = { restaurantes, platos, ajustes };
 const MOD = Object.fromEntries(NAV.map((m, i) => [m[0], { ...m, n: i + 1 }]));
 const MOD_DE = {}; for (const m of NAV) for (const r of m[4]) MOD_DE[r[0]] = m[0];
@@ -28,24 +30,42 @@ const MOD_DE = {}; for (const m of NAV) for (const r of m[4]) MOD_DE[r[0]] = m[0
 function ruta() { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return { mod: MOD[a] ? a : 'demand', vista: b && VISTAS[b] ? b : null }; }
 export function ir(mod, vista) { location.hash = '#/' + mod + (vista ? '/' + vista : ''); }
 
+/* Columna lateral: la cadena de planificación y, aparte, Executive y Master Data.
+   El módulo abierto muestra debajo sus pantallas. */
 function cabecera(r) {
-  $('#cats').innerHTML = NAV.map((m, i) => `<button class="m${i + 1}" data-mod="${m[0]}"${r.mod == m[0] ? ' aria-current="page"' : ''}${m[4].length ? '' : ' disabled title="Pendiente en el MVP"'}><i>${String(i + 1).padStart(2, '0')}</i>${esc(m[1])}</button>`).join('');
-  $('#cats').querySelectorAll('[data-mod]').forEach(b => b.onclick = () => ir(b.dataset.mod));
+  const item = m => {
+    const abierto = r.mod == m[0];
+    const sub = abierto && m[4].length ? `<ul class="sub">${m[4].map(t => `<li><button data-mod="${m[0]}" data-vista="${t[0]}"${r.vista == t[0] ? ' aria-current="page"' : ''}${t[3] ? '' : ' disabled title="Siguiente paso del MVP"'}>${esc(t[1])}</button></li>`).join('')}</ul>` : '';
+    return `<li><button class="mod-b" data-mod="${m[0]}"${abierto ? ` aria-current="${r.vista ? 'true' : 'page'}"` : ''}${m[4].length ? '' : ' disabled title="Pendiente en el MVP"'}><i class="nodo" aria-hidden="true"></i>${esc(m[1])}</button>${sub}</li>`;
+  };
+  $('#cats').innerHTML = `<ol class="cadena">${NAV.filter(m => CADENA.includes(m[0])).map(item).join('')}</ol>` +
+    `<ul class="aparte">${NAV.filter(m => !CADENA.includes(m[0])).map(item).join('')}</ul>`;
+  $('#cats').querySelectorAll('button[data-mod]').forEach(b => b.onclick = () => { cerrarMenu(); ir(b.dataset.mod, b.dataset.vista); });
 }
 
+/* Menú en móvil: la columna se abre como panel */
+function cerrarMenu() { document.body.classList.remove('menu-abierto'); $('#menu-b').setAttribute('aria-expanded', 'false'); }
+$('#menu-b').onclick = () => {
+  const abrir = !document.body.classList.contains('menu-abierto');
+  document.body.classList.toggle('menu-abierto', abrir); $('#menu-b').setAttribute('aria-expanded', String(abrir));
+  if (abrir) $('#cats button:not(:disabled)').focus();
+};
+$('#rail-back').onclick = cerrarMenu;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-abierto')) { cerrarMenu(); $('#menu-b').focus(); } });
+
 function menu(main, m) {
-  main.innerHTML = `<div class="modh m${m.n}"><span class="modn">${String(m.n).padStart(2, '0')}</span><div><h1>${esc(m[2])}</h1><p class="lead">${esc(m[3])}</p></div></div>
-    <div class="tiles">${m[4].map(t => `<button class="tile m${m.n}" data-vista="${t[0]}"${t[3] ? '' : ' disabled'}><strong>${esc(t[1])}</strong><span>${esc(t[2])}</span><em>${t[3] ? 'Abrir' : 'Siguiente paso del MVP'}</em></button>`).join('')}</div>`;
+  main.innerHTML = `<header class="modh"><h1>${esc(m[2])}</h1><p class="lead">${esc(m[3])}</p></header>
+    <div class="indice">${m[4].map(t => `<button class="ent" data-vista="${t[0]}"${t[3] ? '' : ' disabled'}><span><strong>${esc(t[1])}</strong><span>${esc(t[2])}</span></span><em>${t[3] ? 'Abrir' : 'Siguiente paso del MVP'}</em></button>`).join('')}</div>`;
   main.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => ir(m[0], b.dataset.vista));
 }
 
 export function migas(mod, nombre) {
-  const m = MOD[mod];
-  return `<div class="crumb m${m.n}"><i class="mdot"></i><button data-ir="${mod}">${String(m.n).padStart(2, '0')} · ${esc(m[2])}</button><span aria-hidden="true">›</span><span>${esc(nombre)}</span></div>`;
+  return `<nav class="crumb" aria-label="Ruta"><button data-ir="${mod}">${esc(MOD[mod][2])}</button><span aria-hidden="true">›</span><span>${esc(nombre)}</span></nav>`;
 }
 
 async function pintar() {
   const main = $('#main'), r = ruta();
+  cerrarMenu();
   cabecera(r);
   $('#capa').innerHTML = '';
   try {
@@ -60,16 +80,16 @@ async function pintar() {
 
 /* ---------- Entrar ---------- */
 function pantallaEntrar(msg) {
-  $('#top').hidden = true;
-  $('#main').innerHTML = `<div class="login"><div class="brand"><span class="logo" aria-hidden="true">V</span><strong>Verdea</strong></div>
-    <section class="card"><div class="card-b"><form id="f-entrar" novalidate>
-      <h2>Entrar</h2>
+  document.body.classList.remove('dentro', 'menu-abierto');
+  $('#main').innerHTML = `<div class="login"><div class="login-marca"><span class="marca">Verdea</span></div>
+    <div class="login-form"><form id="f-entrar" novalidate>
+      <h1>Entrar</h1>
       ${msg ? `<div class="errbox" role="alert"><span>${esc(msg)}</span></div>` : ''}
       <label class="fld"><span>Correo</span><input class="in" type="email" name="email" autocomplete="username" required></label>
       <label class="fld"><span>Contraseña</span><input class="in" type="password" name="password" autocomplete="current-password" required></label>
       <button class="btn p" type="submit">Entrar</button>
       <p class="note">Los usuarios los da de alta el administrador del grupo.</p>
-    </form></div></section></div>`;
+    </form></div></div>`;
   const f = $('#f-entrar');
   f.email.focus();
   f.onsubmit = async e => {
@@ -85,7 +105,7 @@ async function arrancar() {
   if (!s) return pantallaEntrar();
   const g = await db.miGrupo(true);
   if (!g) return pantallaEntrar('Tu usuario no está asociado a ningún grupo. Pide al administrador que te dé de alta.');
-  $('#top').hidden = false;
+  document.body.classList.add('dentro');
   $('#grupo').textContent = g.nombre;
   $('#usuario').textContent = s.user.email;
   $('#salir').onclick = async () => { window.onhashchange = null; await db.salir(); history.replaceState(null, '', location.pathname); pantallaEntrar(); };

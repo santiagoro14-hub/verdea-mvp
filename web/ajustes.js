@@ -1,6 +1,6 @@
 // Master Data · Ajustes del grupo
 import * as db from './db.js';
-import { esc, page, card, F, inp, aviso, limpiarErrores, marcarError, enfocarPrimerError, quitarErrorAlEscribir, valores, numES } from './ui.js';
+import { esc, page, bloque, F, inp, aviso, limpiarErrores, marcarError, enfocarPrimerError, quitarErrorAlEscribir, valores, numES } from './ui.js';
 import { migas } from './app.js';
 
 const entero = (v, min, max) => { const x = numES(v); return x != null && Number.isInteger(x) && x >= min && x <= max ? x : null; };
@@ -10,18 +10,18 @@ export async function ajustes(main, recargar) {
   const g = await db.miGrupo(true), fr = g.franjas || [];
   main.innerHTML = migas('maestros', 'Ajustes') +
     page('Ajustes', 'Parámetros generales del cálculo para todo el grupo.', '<button class="btn p" data-guardar>Guardar ajustes</button>') +
-    `<form id="f-aj" novalidate style="display:flex;flex-direction:column;gap:18px">` +
-    card('General', '', '', `<div class="card-b grid3">
+    `<form id="f-aj" novalidate style="display:flex;flex-direction:column;gap:26px">` +
+    bloque('General', 'Nombre del grupo y periodo de cálculo.', `<div class="grid3">
       ${F('nombre', 'Nombre del grupo', inp('nombre', g.nombre, { texto: 1 }))}
       ${F('horizonte', 'Horizonte (días)', inp('horizonte', g.horizonte), 'Días que se prevén hacia delante (de 3 a 14). El forecast calcula 4 días más para el plan de producción.')}
       ${F('semanas', 'Semanas de histórico', inp('semanas', g.semanas), 'Semanas de ventas con las que se entrena el modelo (de 4 a 26).')}</div>`) +
-    card('Franjas horarias', 'Para repartir la previsión del día. El peso de cada franja sale de la hora de cada ticket del TPV.', '',
-      `<div class="card-b" style="display:flex;flex-direction:column;gap:12px">${fr.map((f, i) => `<div class="grid3">
+    bloque('Franjas horarias', 'Para repartir la previsión del día. El peso de cada franja sale de la hora de cada ticket del TPV.',
+      `<div style="display:flex;flex-direction:column;gap:16px">${fr.map((f, i) => `<div class="grid3">
         ${F('fr' + i + '_nombre', 'Franja ' + (i + 1), inp('fr' + i + '_nombre', f.nombre, { texto: 1 }))}
         ${F('fr' + i + '_desde', 'Desde', inp('fr' + i + '_desde', f.desde, { type: 'time' }))}
         ${F('fr' + i + '_hasta', 'Hasta', inp('fr' + i + '_hasta', f.hasta, { type: 'time' }))}</div>`).join('')}</div>`) +
-    card('Conservación de datos', 'Cuánto detalle se guarda. La ficha de cada modelo, el historial de ejecuciones y el seguimiento (previsto frente a real) se guardan siempre.', '',
-      `<div class="card-b grid3">
+    bloque('Conservación de datos', 'Cuánto detalle se guarda. La ficha de cada modelo, el historial de ejecuciones y el seguimiento (previsto frente a real) se guardan siempre.',
+      `<div class="grid3">
       ${F('conservar_modelos', 'Modelos anteriores con detalle', inp('conservar_modelos', g.conservar_modelos), 'Validación día a día de los N modelos anteriores al activo (de 0 a 50).')}
       ${F('conservar_dias_forecast', 'Días de forecasts sin plan', inp('conservar_dias_forecast', g.conservar_dias_forecast), 'Forecasts que no pasaron al plan (de 7 a 365).')}
       ${F('conservar_dias_plan', 'Días de forecasts del plan', inp('conservar_dias_plan', g.conservar_dias_plan), 'Forecasts que se usaron en el plan (de 46 a 730).')}</div>`) +
