@@ -64,6 +64,15 @@ class Supabase:
         clave = clave or os.environ.get('SUPABASE_SECRET_KEY', '')
         if not url or not clave:
             raise SystemExit('Faltan SUPABASE_URL y SUPABASE_SECRET_KEY (secretos del repositorio en GitHub).')
+        if url.strip().startswith(('sb_', 'eyJ')):
+            raise SystemExit('El secreto SUPABASE_URL tiene una clave en lugar de la dirección del proyecto. '
+                             'Pon ahí la Project URL (https://xxxx.supabase.co), de Supabase › Project Settings › Data API.')
+        if clave.strip().startswith('sb_publishable_'):
+            raise SystemExit('El secreto SUPABASE_SECRET_KEY tiene la clave publicable (sb_publishable_…). '
+                             'Hace falta la secreta (sb_secret_…), de Supabase › Project Settings › API Keys › Secret keys.')
+        if clave.strip().startswith('http'):
+            raise SystemExit('El secreto SUPABASE_SECRET_KEY tiene una dirección en lugar de la clave secreta (sb_secret_…).')
+        clave = clave.strip()
         self.base = _url_proyecto(url) + '/rest/v1/'
         self.h = {'apikey': clave, 'Content-Type': 'application/json'}
         if not clave.startswith('sb_'):          # clave antigua (service_role): también va en Authorization
