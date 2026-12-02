@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from . import datos as D
+from . import version_motor
 from .modelos import CANDIDATOS, POR_NOMBRE, MediaMismoDia, sesgo, wape
 
 QUINCENAS = 4
@@ -96,6 +97,20 @@ def _reparto(sb, g, d, hist, hoy):
     return out
 
 
+def _resumen_validacion(t):
+    """Resumen que se guarda siempre con el modelo: real, previsto, desviación y sesgo por restaurante,
+    por plato y por día (los 14 días de validación). Ocupa muy poco y no se borra nunca."""
+    def agrupar(claves):
+        out = {}
+        for k, x in t.groupby(claves):
+            k = k[0] if isinstance(k, tuple) else k
+            out[str(k)] = {'real': round(float(x['ventas'].sum()), 1), 'previsto': round(float(x['modelo'].sum()), 1),
+                           'desviacion': wape(x['modelo'], x['ventas']), 'sesgo': sesgo(x['modelo'], x['ventas'])}
+        return out
+    return {'por_local': agrupar(t['local_id']), 'por_plato': agrupar(t['plato_id']),
+            'por_dia': agrupar(t['fecha'].dt.strftime('%Y-%m-%d'))}
+
+
 def entrenar(sb, g, hoy, origen):
     log(f'— {g["nombre"]} · entrenamiento ({origen.lower()}) · día de trabajo {hoy:%d/%m/%Y}')
     d = D.cargar(sb, g, hoy)
@@ -136,7 +151,8 @@ def entrenar(sb, g, hoy, origen):
              'excluidos': int(hist.loc[hist['en_ventana'] & (hist['excepcion'] == 1), 'fecha'].nunique()),
              'series': int(hist.loc[hist['valido'], ['local_id', 'plato_id']].drop_duplicates().shape[0]),
              'filas': int(hist['valido'].sum()), 'inputs_activos': D.inputs_activos(d), 'importancia': imp,
-             'comparacion': comp, 'reparto': _reparto(sb, g, d, hist, hoy)}
+             'comparacion': comp, 'reparto': _reparto(sb, g, d, hist, hoy),
+             'version_motor': version_motor(), 'resumen_validacion': _resumen_validacion(t)}
     # Solo queda un modelo nuevo pendiente: el anterior sin activar se descarta
     sb.actualizar('modelos', {'estado': 'descartado'}, [('grupo_id', 'eq', g['id']), ('estado', 'eq', 'nuevo')])
     sb.insertar('modelos', [nuevo])
@@ -144,7 +160,7 @@ def entrenar(sb, g, hoy, origen):
     sb.insertar('validacion', ven.assign(modelo_id=mid, grupo_id=g['id'], fecha=ven['fecha'].dt.date)[
         ['modelo_id', 'grupo_id', 'local_id', 'plato_id', 'fecha', 'ventas', 'modelo', 'media', 'valido']].rename(columns={'ventas': 'real'}))
     _historial(sb, g, hoy, 'Entrenamiento', origen, mid, desv)
-    log(f'   Modelo {codigo}: desviación {desv:.1%} (media histórica {desv_media:.1%}), sesgo {ses:+.1%}, '
+    log(f'   Modelo {codigo} ({nuevo["version_motor"]}): desviación {desv:.1%} (media histórica {desv_media:.1%}), sesgo {ses:+.1%}, '
         f'{nuevo["series"]} series, {nuevo["filas"]} filas.')
 
     # 5 · Activar: si no hay ninguno activo; en automático, si mejora (o casi) al activo y la activación automática está puesta
@@ -303,3 +319,46 @@ def seguimiento(sb, g, hoy, dias=28):
     if filas:
         sb.insertar('seguimiento', filas)
         log(f'   Seguimiento: {len(filas)} días nuevos de previsto frente a real.')
+
+
+# ---------- Conservación ordenada ----------
+def limpiar(sb, g, hoy):
+    """Borra detalle antiguo sin perder información.
+    - Modelos: la ficha de cada modelo (desviación, sesgo, ranking de los 12, peso de los inputs, resumen de
+      validación y versión del motor) se guarda siempre. Solo se borra la validación día a día de los modelos
+      viejos: se conserva la del activo, la del nuevo pendiente y la de los N anteriores (Ajustes), dando prioridad a
+      los que estuvieron activos sobre los que se descartaron sin llegar a activarse.
+    - Forecasts: cada ejecución queda en el historial y lo previsto frente a lo real, en el seguimiento.
+      Se borran los forecasts que no pasaron al plan pasados N días y los que sí pasaron, pasados M días.
+      Nunca se borra el último forecast ni el que está en el plan."""
+    hoy = pd.Timestamp(hoy)
+    n_mod = int(g['conservar_modelos']) if g.get('conservar_modelos') is not None else 3
+    d_fc = int(g.get('conservar_dias_forecast') or 30)
+    d_plan = int(g.get('conservar_dias_plan') or 90)
+
+    m = sb.leer('modelos', 'id,estado,creado_en', [('grupo_id', 'eq', g['id'])], 'creado_en.desc')
+    if not m.empty:
+        viejos = m[~m['estado'].isin(['activo', 'nuevo'])]
+        # Primero los que estuvieron activos (más útiles para comparar), después los descartados; los más recientes antes
+        viejos = viejos.assign(o=(viejos['estado'] != 'anterior').astype(int)).sort_values(['o', 'creado_en'], ascending=[True, False])
+        # Los anteriores se limpian en orden: solo pueden quedar con detalle los más recientes de los que
+        # pasan del límite (hasta 50, por si se baja mucho el número a conservar).
+        borrar = list(viejos['id'].iloc[n_mod:n_mod + 50])
+        if borrar:
+            sb.borrar('validacion', [('modelo_id', 'in', borrar)])
+
+    f = sb.leer('forecasts', 'id,fecha_inicio,en_plan_desde,creado_en', [('grupo_id', 'eq', g['id'])], 'creado_en.desc')
+    if f.empty:
+        return
+    f['fecha_inicio'] = pd.to_datetime(f['fecha_inicio'])
+    proteger = {f.iloc[0]['id']}                                              # el último forecast
+    en_plan = f[f['en_plan_desde'].notna()]
+    if len(en_plan):
+        proteger.add(en_plan.sort_values('en_plan_desde').iloc[-1]['id'])   # el que está en el plan
+    sin_plan_viejo = f['en_plan_desde'].isna() & (f['fecha_inicio'] < hoy - pd.Timedelta(days=d_fc))
+    plan_viejo = f['en_plan_desde'].notna() & (f['fecha_inicio'] < hoy - pd.Timedelta(days=d_plan))
+    borrar = [i for i in f.loc[sin_plan_viejo | plan_viejo, 'id'] if i not in proteger]
+    for i in range(0, len(borrar), 50):
+        sb.borrar('forecasts', [('id', 'in', borrar[i:i + 50])])   # sus previsiones se borran con él
+    if borrar:
+        log(f'   Conservación: borrados {len(borrar)} forecasts antiguos (siguen en el historial y en el seguimiento).')

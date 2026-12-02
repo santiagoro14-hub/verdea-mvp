@@ -16,8 +16,9 @@ La lógica de referencia es el prototipo **Verdea V18** (cambios de la V19: sin 
 - `supabase/` · SQL que se ejecuta una vez en Supabase › SQL Editor, en orden (01, 02…).
 - `motor/` · Python del cálculo.
   - `datos.py`: lee de Supabase y prepara los datos (histórico, inputs, ventas recientes).
-  - `modelos.py`: los 6 tipos de modelo del cuaderno v5.
-  - `calculo.py`: entrenar, validar, activar, prever y seguimiento.
+  - `modelos.py`: los 6 tipos de modelo del cuaderno v5 y 6 variantes con otros parámetros (12 compiten en cada entrenamiento).
+  - `calculo.py`: entrenar, validar, activar, prever, seguimiento y conservación ordenada.
+  - `__init__.py`: versión del motor (se guarda con cada modelo).
 - `.github/workflows/calculo-demand.yml` · botón para lanzar el cálculo a mano.
 
 ## Lanzar el cálculo
@@ -30,3 +31,8 @@ GitHub › **Actions** › **Verdea · cálculo de Demand** › **Run workflow**
 - `automatico`: lo que hará el sistema solo cada día (entrena los lunes si así está en Ajustes, y prevé).
 
 Necesita dos secretos del repositorio: `SUPABASE_URL` y `SUPABASE_SECRET_KEY`.
+
+## Qué se guarda y qué se limpia
+
+- **Siempre**: la ficha de cada modelo (desviación, sesgo, ranking de los 12, peso de los inputs, resumen de validación por restaurante, plato y día, y versión del motor), el historial de ejecuciones y el seguimiento (previsto frente a real).
+- **Se limpia solo** (se ajusta en `grupos`): la validación día a día de los modelos antiguos (se conservan el activo, el nuevo y los N anteriores; 3 por defecto) y los forecasts antiguos (30 días los que no pasaron al plan y 90 los que sí). Nunca se borra el último forecast ni el que está en el plan.

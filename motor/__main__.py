@@ -10,7 +10,7 @@ import argparse
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from .calculo import activar, entrenar, log, prever
+from .calculo import activar, entrenar, limpiar, log, prever
 from .supabase_rest import Supabase
 
 
@@ -43,6 +43,7 @@ def main():
                 if g['entrenamiento'] == 'lunes' and hoy.weekday() == 0:
                     entrenar(sb, g, hoy, 'Automático')
                 prever(sb, g, hoy, 'Automático')
+            limpiar(sb, g, hoy)
         except Exception as e:     # un grupo con problemas no para a los demás
             errores += 1
             log(f'   ERROR en {g["nombre"]}: {e}')

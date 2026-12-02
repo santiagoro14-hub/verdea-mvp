@@ -1,5 +1,6 @@
-"""Los 6 tipos de modelo del cuaderno v5. Todos con la misma forma: ajustar(filas) y prever(filas).
-En el backtest se comparan y el que menos se equivoca es el que se usa."""
+"""Los 6 tipos de modelo del cuaderno v5 y 6 variantes con otros parámetros de cálculo.
+Todos con la misma forma: ajustar(filas) y prever(filas). En el backtest compiten los 12
+y el que menos se equivoca es el que se usa."""
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
@@ -84,6 +85,10 @@ class PoissonGLM:
 
 
 class _Arboles:
+    """Base de los modelos de árboles. params: parámetros de cálculo de cada variante."""
+    recientes = False
+    params = {}
+
     def __init__(self, variables):
         self.v = [c for c in variables if c not in RECIENTES] + ([c for c in RECIENTES if c in variables] if self.recientes else [])
 
@@ -93,21 +98,20 @@ class _Arboles:
 
 class Bosque(_Arboles):
     nombre = '4. Random Forest'
-    recientes = False
+    params = {'n_estimators': 300, 'min_samples_leaf': 5}
 
     def ajustar(self, ent):
-        self.m = RandomForestRegressor(n_estimators=300, min_samples_leaf=5, n_jobs=-1, random_state=SEMILLA).fit(ent[self.v].astype(float), ent['ventas'])
+        self.m = RandomForestRegressor(n_jobs=-1, random_state=SEMILLA, **self.params).fit(ent[self.v].astype(float), ent['ventas'])
         return self
 
 
 class GradientBoosting(_Arboles):
     nombre = '5. Gradient boosting'
-    recientes = False
+    params = {'max_iter': 300, 'learning_rate': 0.05}
 
     def ajustar(self, ent):
-        self.m = HistGradientBoostingRegressor(loss='poisson', max_iter=300, learning_rate=0.05,
-                                               categorical_features=[c.endswith('_cod') for c in self.v],
-                                               random_state=SEMILLA).fit(ent[self.v].astype(float), ent['ventas'])
+        self.m = HistGradientBoostingRegressor(loss='poisson', categorical_features=[c.endswith('_cod') for c in self.v],
+                                               random_state=SEMILLA, **self.params).fit(ent[self.v].astype(float), ent['ventas'])
         return self
 
 
@@ -116,7 +120,39 @@ class GradientBoostingRecientes(GradientBoosting):
     recientes = True
 
 
-CANDIDATOS = [MediaMismoDia, LinealPorSerie, PoissonGLM, Bosque, GradientBoosting, GradientBoostingRecientes]
+# ---------- Variantes con otros parámetros de cálculo (compiten igual que los 6 del cuaderno) ----------
+class GBLento(GradientBoosting):
+    nombre = '7. Gradient boosting · lento (más árboles, aprende despacio)'
+    params = {'max_iter': 600, 'learning_rate': 0.02}
+
+
+class GBRapido(GradientBoosting):
+    nombre = '8. Gradient boosting · rápido (menos árboles, aprende deprisa)'
+    params = {'max_iter': 150, 'learning_rate': 0.1}
+
+
+class GBSuave(GradientBoosting):
+    nombre = '9. Gradient boosting · suave (hojas grandes, menos ruido)'
+    params = {'max_iter': 300, 'learning_rate': 0.05, 'min_samples_leaf': 40, 'max_leaf_nodes': 15}
+
+
+class GBRecientesLento(GradientBoostingRecientes):
+    nombre = '10. Gradient boosting + ventas recientes · lento'
+    params = {'max_iter': 600, 'learning_rate': 0.02}
+
+
+class BosqueDetalle(Bosque):
+    nombre = '11. Random Forest · detallado (hojas pequeñas, más árboles)'
+    params = {'n_estimators': 500, 'min_samples_leaf': 2}
+
+
+class BosqueSuave(Bosque):
+    nombre = '12. Random Forest · suave (hojas grandes)'
+    params = {'n_estimators': 300, 'min_samples_leaf': 15}
+
+
+CANDIDATOS = [MediaMismoDia, LinealPorSerie, PoissonGLM, Bosque, GradientBoosting, GradientBoostingRecientes,
+              GBLento, GBRapido, GBSuave, GBRecientesLento, BosqueDetalle, BosqueSuave]
 POR_NOMBRE = {c.nombre: c for c in CANDIDATOS}
 
 
