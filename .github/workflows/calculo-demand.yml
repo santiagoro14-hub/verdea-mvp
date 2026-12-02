@@ -1,0 +1,41 @@
+name: Verdea · cálculo de Demand
+
+# De momento se lanza a mano: Actions › «Verdea · cálculo de Demand» › Run workflow.
+# Para que se ejecute solo cada noche bastará con añadir aquí un horario (schedule).
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'Qué hacer'
+        type: choice
+        options: [prever, entrenar, activar, automatico]
+        default: prever
+      grupo:
+        description: 'Nombre del grupo (vacío = todos)'
+        required: false
+        default: ''
+      hoy:
+        description: 'Día de trabajo AAAA-MM-DD (vacío = hoy)'
+        required: false
+        default: ''
+
+jobs:
+  calculo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Instalar librerías
+        run: pip install -r requirements.txt
+      - name: Ejecutar el motor
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ACCION: ${{ inputs.accion }}
+          GRUPO: ${{ inputs.grupo }}
+          HOY: ${{ inputs.hoy }}
+        run: python -m motor "$ACCION" --grupo "$GRUPO" --hoy "$HOY"
